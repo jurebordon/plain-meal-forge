@@ -2,87 +2,100 @@
   <img src="assets/plain-forge.png" alt="Plain Forge" width="600" />
 </p>
 
-# plain-forge
+# MealForge
 
-A conversational spec-writing tool powered by [Claude Code](https://claude.ai/claude-code) and the [***plain](https://plainlang.org) specification language. Describe what you want to build in plain English, and Plain Forge guides you through a structured interview to produce complete `.plain` spec files — which then generate production-ready code via the [Codeplain](https://codeplain.ai) renderer.
+A meal planning web app that helps you build weekly meal plans from templates and track how well you follow them. Built as [***plain](https://plainlang.org) specifications, ready to be rendered into production code via [Codeplain](https://codeplain.ai).
 
-## How It Works
+## What It Does
 
-Plain Forge turns a conversation into software specs through four phases:
+- **Meal Library** — Store meals with macros (protein, carbs, fat, fiber) and tag them with slot types (e.g., "pre-workout", "light lunch")
+- **Day & Week Templates** — Define reusable day structures (ordered meal slots) and combine them into week templates ("Normal Work Week", "Vacation Week")
+- **Auto-Generated Plans** — Pick a week template on Sunday, and the app fills every slot from your meal library via round-robin assignment
+- **Outcome Tracking** — Log each meal as Followed, Skipped, Changed, Deviated, or Social
+- **Adherence Statistics** — See how well you stuck to the plan, broken down by slot type, weekday, and week (30/60/90 day views)
+- **AI Meal Suggestions** — Use Claude API to populate your meal library with meals that fit specific slot types
 
-1. **What are we building?** — Define the product, users, and scope.
-2. **What technologies?** — Choose language, framework, storage, and testing tools.
-3. **How does it work?** — Detail entities, features, user flows, and business rules.
-4. **Write the specs** — Plain Forge produces `.plain` files from your answers.
+## Tech Stack
 
-Each phase uses structured questions to eliminate ambiguity. You confirm the output of each phase before moving on.
+| Layer | Technology |
+|-------|-----------|
+| Backend | Python 3.12, FastAPI, SQLAlchemy, Alembic |
+| Frontend | React, TypeScript, Vite, TailwindCSS, React Query |
+| Database | PostgreSQL |
+| AI | Anthropic Claude API |
+| Testing | pytest (backend), Vitest (frontend) |
 
-## Getting Started
+## Project Status
 
-### Prerequisites
-
-- [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code) installed and configured
-
-### Usage
-
-1. Install the Plain Forge plugin in Claude Code.
-2. Open your project folder and start a Claude Code session.
-3. Invoke `/forge-plain` to start the QA workflow.
-4. Answer the questions. Plain Forge writes the `.plain` files for you.
-5. Render specs into code using the Codeplain renderer.
+The project is fully specified in `.plain` files and ready to be rendered into code. No code has been generated yet.
 
 ## Repository Structure
 
 ```
+backend.plain                  # Backend API specs (17 functional specs)
+frontend.plain                 # Frontend UI specs (17 functional specs)
+template/
+  mealforge.plain              # Shared definitions and implementation reqs
+config.yaml                    # Codeplain renderer configuration
+test_scripts/
+  run_unittests_python.sh      # Backend unit test runner
+  run_conformance_tests_python.sh      # Backend conformance test runner
+  run_unittests_typescript.sh          # Frontend unit test runner
+  run_conformance_tests_typescript.sh  # Frontend conformance test runner
 .claude/
-  docs/PLAIN_REFERENCE.md    # Full ***plain language reference
-  skills/                    # All skills used during spec writing
-  rules/                     # Workspace rules for spec validation
-  hooks/                     # Git hooks for spec checks
+  docs/PLAIN_REFERENCE.md     # ***plain language reference
+  skills/                     # Spec-writing skills for Claude Code
+  rules/                      # Validation rules for spec sections
 ```
 
-## Available Skills
+## Spec Overview
 
-### Core Workflow
+### Modules
 
-| Skill | Description |
-|-------|-------------|
-| `/forge-plain` | End-to-end QA interview that produces complete `.plain` spec files for a new project |
-| `/add-feature` | Interview the user about a single feature, then write all the specs for it |
+| Module | File | Specs | Description |
+|--------|------|-------|-------------|
+| Shared | `template/mealforge.plain` | 8 concepts, 13 impl reqs | Core entity definitions and tech stack |
+| Backend | `backend.plain` | 17 functional specs | REST API, database models, plan generation, statistics |
+| Frontend | `frontend.plain` | 17 functional specs | React SPA with 6 pages (Today, Week, Templates, Meals, Stats, Settings) |
 
-### Spec Authoring
+### Build Chain
 
-| Skill | Description |
-|-------|-------------|
-| `/add-functional-requirement` | Add a feature spec to `***functional specs***` |
-| `/add-implementation-requirement` | Add a non-functional requirement to `***implementation reqs***` |
-| `/add-test-requirement` | Add a testing requirement to `***test reqs***` |
-| `/add-concept` | Define a new concept in `***definitions***` |
-| `/add-acceptance-test` | Add verification criteria under a functional spec |
-| `/add-resource` | Link an external file (schema, API spec) to a spec |
-| `/add-template` | Create or include a reusable Liquid template |
+```
+template/mealforge.plain (imported by both)
+        |
+   backend.plain  ──requires──>  frontend.plain
+```
 
-### Module Management
+The backend renders first. The frontend requires the backend, inheriting its API specs as context.
 
-| Skill | Description |
-|-------|-------------|
-| `/create-import-module` | Create a shared template module (definitions + reqs, no functional specs) |
-| `/create-requires-module` | Create a module that depends on a previously built module |
-| `/refactor-module` | Split a large module into smaller modules connected via a requires chain |
-| `/consolidate-concepts` | Gather scattered concept definitions into a single shared import module |
+## Rendering
 
-### Analysis and Quality
+To generate the code from specs, use the [Codeplain](https://codeplain.ai) renderer:
 
-| Skill | Description |
-|-------|-------------|
-| `/analyze-if-func-spec-too-complex` | Check if a spec exceeds the 200-line complexity limit |
-| `/analyze-2-func-specs` | Check two specs for conflicts |
-| `/break-down-func-spec` | Split an overly complex spec into smaller specs (each ≤ 200 LOC) |
-| `/resolve-spec-conflict` | Resolve a conflict between two functional specs |
+```bash
+# 1. Render the backend (config.yaml already points to Python test scripts)
+codeplain backend.plain
 
-### Debugging and Testing
+# 2. Switch config.yaml to TypeScript test scripts, then render the frontend
+codeplain frontend.plain
+```
 
-| Skill | Description |
-|-------|-------------|
-| `/debug-specs` | Investigate a bug by tracing generated code back to specs and fixing only the `.plain` files |
-| `/implement-testing-scripts` | Create run_unittests, run_conformance_tests, and prepare_environment scripts for a language |
+Generated code will appear in `plain_modules/backend/` and `plain_modules/frontend/`.
+
+## Modifying Specs
+
+This project uses [Plain Forge](https://github.com/Codeplain-ai/plain-forge) skills for spec authoring via Claude Code. To add features or modify behavior:
+
+1. Start a Claude Code session in this directory
+2. Use `/add-feature` to add a new feature through a guided interview
+3. Or edit `.plain` files directly following the rules in `.claude/rules/`
+4. Re-render with `codeplain` to regenerate the code
+
+Key rules:
+- Each functional spec must imply **max 200 lines** of code change
+- Specs are rendered **top-to-bottom** — earlier specs cannot reference later ones
+- Never edit generated code in `plain_modules/` — fix the `.plain` specs instead
+
+## License
+
+See [LICENSE](LICENSE) for details.
