@@ -1,0 +1,58 @@
+---
+description: Shared definitions and implementation requirements for the MealForge meal planning application
+---
+
+***definitions***
+- :App: is the MealForge meal planning web application.
+- :MealSlotType: is a global label describing the nutritional context and timing of a meal placement.
+  - Name (required) - a short descriptive label (e.g., "pre-workout", "light lunch", "post-workout")
+  - ID (required) - unique identifier
+- :Meal: is a food item in the user's meal library that can be assigned to meal slots.
+  - Name (required) - the meal name
+  - Protein (required) - grams of protein
+  - Carbs (required) - grams of carbohydrates
+  - Fat (required) - grams of fat
+  - Fiber (required) - grams of fiber
+  - SlotTypes (required) - list of :MealSlotType: items this meal fits
+  - ID (required) - unique identifier
+- :DayTemplate: is a named template defining an ordered sequence of :MealSlotType: items for a single day.
+  - Name (required) - descriptive name (e.g., "Workout Day", "Rest Day")
+  - Slots (required) - ordered list of :MealSlotType: references
+  - ID (required) - unique identifier
+- :WeekTemplate: is a named template assigning a :DayTemplate: to each day of the week (Monday through Sunday).
+  - Name (required) - descriptive name (e.g., "Normal Work Week", "Vacation Week")
+  - Days (required) - mapping of each weekday to a :DayTemplate:
+  - ID (required) - unique identifier
+- :PlannedMeal: is a specific :Meal: assigned to a meal slot in a day within a weekly plan.
+  - Day (required) - the weekday (Monday through Sunday)
+  - SlotIndex (required) - position in the day's slot sequence (0-based)
+  - SlotType (required) - the :MealSlotType: for this slot
+  - Meal (required) - reference to the assigned :Meal:
+  - Outcome (optional) - one of: Followed, Skipped, Changed, Deviated, Social
+  - ID (required) - unique identifier
+- :WeekPlan: is a generated instance of a weekly meal plan created from a :WeekTemplate:.
+  - WeekStartDate (required) - the Monday date of the planned week
+  - WeekTemplate (required) - reference to the :WeekTemplate: used to generate it
+  - PlannedMeals (required) - list of :PlannedMeal: items
+  - ID (required) - unique identifier
+- :MealOutcome: is an enumeration of possible outcomes for a :PlannedMeal:.
+  - Followed - the user ate the planned meal
+  - Skipped - the user did not eat this meal
+  - Changed - the user ate an equivalent meal from the same :MealSlotType:
+  - Deviated - the user did not follow the plan
+  - Social - the user could not follow the plan due to social circumstances
+
+***implementation reqs***
+- :Implementation: should use Python 3.12 for the backend.
+- :Implementation: should use FastAPI as the backend web framework.
+- :Implementation: should use SQLAlchemy as the ORM for database access.
+- :Implementation: should use PostgreSQL as the database.
+- :Implementation: should use React with TypeScript for the frontend.
+- :Implementation: should use Vite as the frontend build tool.
+- :Implementation: should use TailwindCSS for styling.
+- :Implementation: should use React Query (TanStack Query) for server state management in the frontend.
+- :Implementation: should use the Anthropic Claude API for AI meal suggestions.
+- :Implementation: should expose a REST API from the backend consumed by the frontend SPA.
+- :Implementation: should structure the backend with separate routers per resource (meal_slot_types, meals, day_templates, week_templates, week_plans, statistics).
+- :Implementation: should use Pydantic models for request/response validation in FastAPI.
+- :Implementation: should use Alembic for database migrations.

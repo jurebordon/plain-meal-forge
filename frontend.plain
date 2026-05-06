@@ -1,0 +1,95 @@
+---
+requires:
+  - backend
+import:
+  - mealforge
+description: React frontend SPA for the MealForge meal planning application
+---
+
+***definitions***
+- :FrontendApp: is the React single-page application for :App:.
+- :TodayView: is the page showing today's meals with focus on the current meal to act on.
+- :WeeklyPlanView: is the page showing the full weekly plan with expandable days.
+- :TemplateManager: is the page for managing :MealSlotType:, :DayTemplate:, and :WeekTemplate: items.
+- :MealLibrary: is the page for managing the user's :Meal: collection.
+- :StatsView: is the page showing adherence statistics.
+- :SettingsView: is the page for app settings (dark/light mode).
+- :NavBar: is the persistent navigation bar for switching between pages.
+
+***implementation reqs***
+- :FrontendApp: should communicate with the backend API at http://localhost:8000 during development.
+- :FrontendApp: should use React Router for client-side routing.
+- :Implementation: should organize React components in a src/components/ directory with subdirectories per page (today/, weekly/, templates/, meals/, stats/, settings/).
+- :Implementation: should use a src/api/ directory for API client functions that wrap fetch calls to the backend.
+
+***test reqs***
+- :ConformanceTests: should be implemented using Vitest framework.
+- :ConformanceTests: will be run using "npx vitest run" command.
+- :ConformanceTests: must be implemented and executed - do not skip tests.
+- :ConformanceTests: should mock all backend API calls using msw (Mock Service Worker) or vitest mocking.
+- :ConformanceTests: should use @testing-library/react for component testing.
+
+***functional specs***
+- Implement the entry point for :FrontendApp: as a React app with React Router. Define routes: "/" for :TodayView:, "/week" for :WeeklyPlanView:, "/templates" for :TemplateManager:, "/meals" for :MealLibrary:, "/stats" for :StatsView:, "/settings" for :SettingsView:. Include :NavBar: visible on all pages.
+- Implement :NavBar: as a bottom navigation bar (mobile-first) with icons and labels for: Today, Week, Templates, Meals, Stats, Settings. The active route should be visually highlighted.
+- Implement :TodayView: which displays today's meals from the current :WeekPlan:.
+  - Fetch the current week plan from GET /api/week-plans/current.
+  - Filter to show only today's :PlannedMeal: items, ordered by slot_index.
+  - The first meal without an outcome is visually prominent (larger card at the top).
+  - Each meal card shows: meal name, slot type name, macros (protein/carbs/fat/fiber), and outcome status.
+  - If no week plan exists for the current week, show a prompt to generate one with a link to :WeeklyPlanView:.
+- Implement meal outcome recording in :TodayView:. Each :PlannedMeal: card without an outcome displays five outcome buttons: Followed, Skipped, Changed, Deviated, Social. Tapping a button calls PATCH /api/week-plans/{plan_id}/meals/{meal_id}/outcome. After recording, the card shows the outcome as a colored badge and the buttons disappear. The next unfinished meal becomes the focused card.
+- Implement meal regeneration in :TodayView:. Each :PlannedMeal: card without an outcome displays a "Swap" button. Tapping it calls POST /api/week-plans/{plan_id}/meals/{meal_id}/regenerate. The card updates to show the new meal. If the API returns 409 (only one matching meal), show a toast message "No alternative meals available for this slot type."
+- Implement :WeeklyPlanView: which displays the full weekly plan.
+  - Fetch the current week plan from GET /api/week-plans/current.
+  - Display seven day rows (Monday through Sunday), each showing the day name and :DayTemplate: name.
+  - Each day row is expandable (collapsed by default). When expanded, show all :PlannedMeal: items for that day with meal name, slot type, and outcome badge.
+  - Today's day row should be expanded by default and visually highlighted.
+  - If no week plan exists, show a "Generate Plan" form with a dropdown to select a :WeekTemplate: (fetched from GET /api/week-templates) and a week start date picker (defaulting to next Monday). Submitting calls POST /api/week-plans/generate.
+- Implement day template swapping in :WeeklyPlanView:. Each day row (when expanded) shows a "Change Template" button if no meals on that day have an outcome. Tapping it shows a dropdown of available :DayTemplate: items (fetched from GET /api/day-templates). Selecting one calls PUT /api/week-plans/{plan_id}/days/{day}/template. The day's meals refresh to show the new assignments. If any meal on the day has an outcome, the button is hidden.
+- Implement meal regeneration in :WeeklyPlanView:. Each :PlannedMeal: in an expanded day row shows a "Swap" button if it has no outcome. Behavior is identical to :TodayView: regeneration.
+- Implement :TemplateManager: as a single page with three tabs: "Slot Types", "Day Templates", "Week Templates".
+  - The active tab content is displayed below the tab bar.
+  - Default tab is "Slot Types".
+- Implement the "Slot Types" tab in :TemplateManager:.
+  - Fetch slot types from GET /api/meal-slot-types.
+  - Display a list of slot type names with edit and delete buttons.
+  - An "Add Slot Type" button at the top opens an inline form with a name input. Submitting calls POST /api/meal-slot-types.
+  - Editing opens the inline form pre-filled with the current name. Submitting calls PUT /api/meal-slot-types/{id}.
+  - Deleting shows a confirmation dialog then calls DELETE /api/meal-slot-types/{id}. If 409 is returned, show a toast "Cannot delete: slot type is in use."
+- Implement the "Day Templates" tab in :TemplateManager:.
+  - Fetch day templates from GET /api/day-templates and slot types from GET /api/meal-slot-types.
+  - Display a list of day template names. Each item is expandable to show its ordered slot types.
+  - An "Add Day Template" button opens a form with: name input, and a slot builder where the user can add slot types in order from a dropdown, reorder them via up/down buttons, and remove them. Submitting calls POST /api/day-templates.
+  - Editing opens the same form pre-filled. Submitting calls PUT /api/day-templates/{id}.
+  - Deleting shows a confirmation dialog then calls DELETE /api/day-templates/{id}. If 409 is returned, show a toast "Cannot delete: template is in use by a week template."
+- Implement the "Week Templates" tab in :TemplateManager:.
+  - Fetch week templates from GET /api/week-templates and day templates from GET /api/day-templates.
+  - Display a list of week template names. Each item is expandable to show its 7 day assignments (weekday name + day template name).
+  - An "Add Week Template" button opens a form with: name input, and seven dropdown selectors (one per weekday, Monday through Sunday) to assign a :DayTemplate: to each day. Submitting calls POST /api/week-templates.
+  - Editing opens the same form pre-filled. Submitting calls PUT /api/week-templates/{id}.
+  - Deleting shows a confirmation dialog then calls DELETE /api/week-templates/{id}.
+- Implement :MealLibrary: which displays and manages the user's :Meal: collection.
+  - Fetch meals from GET /api/meals and slot types from GET /api/meal-slot-types.
+  - Display meals as cards in a grid, each showing: name, macros (P/C/F/Fiber), and slot type badges.
+  - An optional slot type filter dropdown at the top filters the displayed meals (passes slot_type_id query param to the API).
+  - An "Add Meal" button opens a form with: name input, four number inputs for protein/carbs/fat/fiber, and a multi-select for slot types. Submitting calls POST /api/meals.
+  - Each meal card has edit and delete buttons. Edit opens the form pre-filled. Delete shows confirmation then calls DELETE /api/meals/{id}.
+- Implement the AI meal suggestion feature in :MealLibrary:.
+  - A "Suggest Meals" button opens a dialog with: a slot type dropdown and a count input (default 3, max 10).
+  - Submitting calls POST /api/meals/suggest. While loading, show a spinner.
+  - Display the returned suggestions as cards with name and macros. Each suggestion card has a "Save to Library" button that calls POST /api/meals with the suggestion's data and the selected slot type.
+  - If the API returns 503, show a toast "AI service unavailable. Check your API key configuration."
+- Implement :StatsView: which displays adherence statistics.
+  - A period selector at the top with three buttons: "30 days", "60 days", "90 days" (default: 30).
+  - Fetch statistics from GET /api/statistics?days={selected}.
+  - Display four sections:
+    - "Overall" - a large adherence rate percentage with a breakdown bar showing counts per outcome type.
+    - "By Slot Type" - a list of each :MealSlotType: with its adherence rate displayed as a progress bar and percentage.
+    - "By Weekday" - a bar chart (or horizontal bars) showing adherence rate for each day (Monday through Sunday).
+    - "By Week" - a list of weeks (most recent first) with adherence rate percentage and week start date.
+- Implement :SettingsView: which contains a dark/light mode toggle.
+  - A toggle switch to switch between light and dark themes.
+  - The theme preference is stored in localStorage and applied to the entire app via a CSS class on the root element.
+  - A "Settings" section placeholder text says "More settings coming soon" below the theme toggle.
+- Implement dark mode support for :FrontendApp:. When dark mode is enabled (via :SettingsView: toggle), apply a "dark" class to the HTML root element. TailwindCSS dark mode variant classes should be used throughout all components to provide appropriate dark styling.

@@ -1,0 +1,123 @@
+---
+import:
+  - mealforge
+exported_concepts: [":App:", ":MealSlotType:", ":Meal:", ":DayTemplate:", ":WeekTemplate:", ":WeekPlan:", ":PlannedMeal:", ":MealOutcome:"]
+description: Backend REST API for the MealForge meal planning application
+---
+
+***definitions***
+- :BackendApp: is the FastAPI application that serves the REST API for :App:.
+- :AIMealSuggestion: is a meal suggested by the Claude API for a given :MealSlotType:.
+  - Name (required) - suggested meal name
+  - Protein (required) - estimated grams of protein
+  - Carbs (required) - estimated grams of carbohydrates
+  - Fat (required) - estimated grams of fat
+  - Fiber (required) - estimated grams of fiber
+- :AdherenceStats: is a statistical summary of :MealOutcome: tracking over a time period.
+  - TotalMeals - total number of :PlannedMeal: items in the period
+  - FollowedCount - count of meals with Followed outcome
+  - SkippedCount - count of meals with Skipped outcome
+  - ChangedCount - count of meals with Changed outcome
+  - DeviatedCount - count of meals with Deviated outcome
+  - SocialCount - count of meals with Social outcome
+  - AdherenceRate - percentage of meals that were Followed or Changed
+
+***implementation reqs***
+- :BackendApp: should run on port 8000 by default.
+- :BackendApp: should enable CORS for all origins during development.
+- :Implementation: should store the Anthropic API key as an environment variable ANTHROPIC_API_KEY.
+
+***test reqs***
+- :ConformanceTests: should be implemented using pytest framework.
+- :ConformanceTests: will be run using "pytest -x --tb=short" command.
+- :ConformanceTests: must be implemented and executed - do not skip tests.
+- :ConformanceTests: should use a test PostgreSQL database (configured via DATABASE_URL environment variable).
+- :ConformanceTests: should use httpx AsyncClient with FastAPI's TestClient for testing API endpoints.
+
+***functional specs***
+- Implement the entry point for :BackendApp: as a FastAPI application in "main.py". The app should include a health check endpoint at GET /health that returns {"status": "ok"}.
+- Implement database models and schema for :MealSlotType: using SQLAlchemy. The table should be named "meal_slot_types" with columns: id (UUID, primary key), name (string, unique, not null), created_at (timestamp).
+- Implement database models and schema for :Meal: using SQLAlchemy. The table should be named "meals" with columns: id (UUID, primary key), name (string, not null), protein (float, not null), carbs (float, not null), fat (float, not null), fiber (float, not null), created_at (timestamp). A many-to-many relationship table "meal_slot_type_assignments" links meals to meal_slot_types with columns: meal_id (UUID, foreign key), meal_slot_type_id (UUID, foreign key).
+- Implement database models and schema for :DayTemplate: using SQLAlchemy. The table should be named "day_templates" with columns: id (UUID, primary key), name (string, unique, not null), created_at (timestamp). A table "day_template_slots" stores the ordered slot references with columns: id (UUID, primary key), day_template_id (UUID, foreign key), meal_slot_type_id (UUID, foreign key), position (integer, not null). The slots are ordered by position.
+- Implement database models and schema for :WeekTemplate: using SQLAlchemy. The table should be named "week_templates" with columns: id (UUID, primary key), name (string, unique, not null), created_at (timestamp). A table "week_template_days" stores the day assignments with columns: id (UUID, primary key), week_template_id (UUID, foreign key), weekday (integer 0-6 representing Monday-Sunday), day_template_id (UUID, foreign key). Each week template must have exactly 7 entries (one per weekday).
+- Implement database models and schema for :WeekPlan: and :PlannedMeal: using SQLAlchemy. Table "week_plans" with columns: id (UUID, primary key), week_start_date (date, not null, unique), week_template_id (UUID, foreign key), created_at (timestamp). Table "planned_meals" with columns: id (UUID, primary key), week_plan_id (UUID, foreign key), day (integer 0-6 representing Monday-Sunday), slot_index (integer, not null), meal_slot_type_id (UUID, foreign key), meal_id (UUID, foreign key, nullable), outcome (string, nullable, one of: Followed, Skipped, Changed, Deviated, Social).
+- Implement CRUD API for :MealSlotType: with the following endpoints:
+  - POST /api/meal-slot-types - create a new slot type. Request body: {"name": string}. Returns the created slot type with 201 status.
+  - GET /api/meal-slot-types - list all slot types. Returns an array of slot types with 200 status.
+  - PUT /api/meal-slot-types/{id} - update a slot type. Request body: {"name": string}. Returns the updated slot type with 200 status. Returns 404 if not found.
+  - DELETE /api/meal-slot-types/{id} - delete a slot type. Returns 204 on success. Returns 404 if not found. Returns 409 if the slot type is referenced by any :Meal: (via meal_slot_type_assignments) or :DayTemplate: (via day_template_slots).
+- Implement CRUD API for :Meal: with the following endpoints:
+  - POST /api/meals - create a new meal. Request body: {"name": string, "protein": number, "carbs": number, "fat": number, "fiber": number, "slot_type_ids": array of UUIDs}. Returns the created meal (including its slot types) with 201 status. Returns 400 if any slot_type_id does not exist.
+  - GET /api/meals - list all meals. Accepts optional query parameter "slot_type_id" to filter meals by a specific :MealSlotType:. Returns an array of meals (each including their slot types) with 200 status.
+  - PUT /api/meals/{id} - update a meal. Request body: same as POST. Returns the updated meal with 200 status. Returns 404 if not found.
+  - DELETE /api/meals/{id} - delete a meal. Returns 204 on success. Returns 404 if not found.
+- Implement the AI meal suggestion endpoint at POST /api/meals/suggest.
+  - Request body: {"slot_type_id": UUID, "count": integer (default 3, max 10)}.
+  - The endpoint calls the Anthropic Claude API to generate meal suggestions that are nutritionally appropriate for the given :MealSlotType:.
+  - The prompt should include the slot type name and ask for meals with estimated macros (protein, carbs, fat, fiber in grams).
+  - Returns an array of :AIMealSuggestion: objects with 200 status.
+  - Returns 404 if the slot_type_id does not exist.
+  - Returns 503 if the Claude API call fails.
+- Implement CRUD API for :DayTemplate: with the following endpoints:
+  - POST /api/day-templates - create a new day template. Request body: {"name": string, "slot_type_ids": array of UUIDs in order}. Returns the created template (including ordered slot types) with 201 status. Returns 400 if any slot_type_id does not exist.
+  - GET /api/day-templates - list all day templates. Returns an array of templates (each including their ordered slot types) with 200 status.
+  - PUT /api/day-templates/{id} - update a day template. Request body: same as POST. Returns the updated template with 200 status. Returns 404 if not found.
+  - DELETE /api/day-templates/{id} - delete a day template. Returns 204 on success. Returns 404 if not found. Returns 409 if the template is referenced by any :WeekTemplate: (via week_template_days).
+- Implement CRUD API for :WeekTemplate: with the following endpoints:
+  - POST /api/week-templates - create a new week template. Request body: {"name": string, "days": {"monday": UUID, "tuesday": UUID, "wednesday": UUID, "thursday": UUID, "friday": UUID, "saturday": UUID, "sunday": UUID}} where each value is a day_template_id. Returns the created template with 201 status. Returns 400 if any day_template_id does not exist or if not all 7 days are provided.
+  - GET /api/week-templates - list all week templates. Returns an array of templates (each including their day template assignments with day template names) with 200 status.
+  - PUT /api/week-templates/{id} - update a week template. Request body: same as POST. Returns the updated template with 200 status. Returns 404 if not found.
+  - DELETE /api/week-templates/{id} - delete a week template. Returns 204 on success. Returns 404 if not found.
+- Implement the week plan generation endpoint at POST /api/week-plans/generate.
+  - Request body: {"week_template_id": UUID, "week_start_date": date string in ISO format (YYYY-MM-DD)}.
+  - For each day in the week template, look up the assigned :DayTemplate: and its ordered slots. For each slot, find all :Meal: items tagged with that :MealSlotType:. Assign meals using round-robin across the week (cycle through available meals to avoid repetition within the same slot type).
+  - If a slot has no matching meals, include it in the plan with meal_id set to null.
+  - Returns the generated :WeekPlan: including all :PlannedMeal: items with 201 status. The response includes a "warnings" array listing any slots that have no matching meals (each warning includes day, slot_index, and slot_type_name).
+  - Returns 400 if week_template_id does not exist.
+  - Returns 409 if a week plan already exists for the given week_start_date.
+
+  ***acceptance tests***
+  - Given a :WeekTemplate: where Monday uses a :DayTemplate: with 3 slots of type "lunch", and the meal library has 2 meals tagged "lunch", generating the plan should assign meal A to slot 0, meal B to slot 1, and meal A to slot 2 (round-robin cycling).
+  - Given a :WeekTemplate: with a :DayTemplate: containing a slot of type "snack" and no meals tagged "snack" in the library, generating the plan should return the plan with that slot's meal_id as null and include a warning with the slot_type_name "snack".
+
+- Implement the endpoint GET /api/week-plans/current to retrieve the current week's plan.
+  - Determines the current week's Monday date and returns the :WeekPlan: for that week.
+  - Returns the :WeekPlan: with all :PlannedMeal: items (including the meal details and slot type for each) with 200 status.
+  - Returns 404 if no plan exists for the current week.
+- Implement the endpoint PATCH /api/week-plans/{plan_id}/meals/{meal_id}/outcome to record a :MealOutcome: for a :PlannedMeal:.
+  - Request body: {"outcome": string, one of "Followed", "Skipped", "Changed", "Deviated", "Social"}.
+  - Returns the updated :PlannedMeal: with 200 status.
+  - Returns 404 if the plan or meal is not found.
+  - Returns 400 if the outcome value is not valid.
+  - Returns 409 if the meal already has an outcome set.
+- Implement the endpoint POST /api/week-plans/{plan_id}/meals/{meal_id}/regenerate to swap a :PlannedMeal: with a different :Meal: of the same :MealSlotType:.
+  - Selects a different meal from the library that matches the same slot type. If the current meal is the only match, returns 409.
+  - Returns 409 if the meal already has an outcome set (cannot regenerate a finished meal).
+  - Returns the updated :PlannedMeal: with 200 status.
+  - Returns 404 if the plan or meal is not found.
+
+  ***acceptance tests***
+  - Given a :PlannedMeal: with 3 possible meals (A, B, C) for its slot type and currently assigned meal A, calling regenerate should assign either B or C (not A). Calling regenerate again should assign a different meal than the current one.
+  - Given a :PlannedMeal: that has outcome "Followed" set, calling regenerate should return 409 and not change the meal assignment.
+
+- Implement the endpoint PUT /api/week-plans/{plan_id}/days/{day}/template to swap a day's template within an active :WeekPlan:.
+  - Path parameter "day" is an integer 0-6 (Monday-Sunday).
+  - Request body: {"day_template_id": UUID}.
+  - Returns 409 if any :PlannedMeal: on that day already has an outcome set.
+  - Removes all existing planned meals for that day and regenerates them from the new :DayTemplate: using the same round-robin assignment logic.
+  - Returns the updated list of :PlannedMeal: items for that day with 200 status.
+  - Returns 404 if the plan is not found. Returns 400 if the day_template_id does not exist.
+
+  ***acceptance tests***
+  - Given a :WeekPlan: where Monday has 3 planned meals and the first meal has outcome "Followed", calling PUT to swap Monday's template should return 409 and leave all planned meals unchanged.
+  - Given a :WeekPlan: where Tuesday has 2 planned meals with no outcomes set, calling PUT to swap Tuesday's template to a new :DayTemplate: with 3 slots should remove the 2 old meals and create 3 new :PlannedMeal: items matching the new template's slots.
+
+- Implement the statistics endpoint GET /api/statistics.
+  - Accepts query parameter "days" (integer, required, one of: 30, 60, 90) specifying the lookback period from today.
+  - Returns :AdherenceStats: broken down in four views:
+    - "overall" - aggregated stats for the entire period
+    - "by_slot_type" - array of stats per :MealSlotType: (includes slot_type_id and slot_type_name)
+    - "by_weekday" - array of stats per weekday (0-6, Monday-Sunday)
+    - "by_week" - array of stats per calendar week (includes week_start_date)
+  - Only :PlannedMeal: items with a non-null outcome are included in calculations.
+  - Returns 200 with the statistics object. Returns 400 if days parameter is missing or not one of 30, 60, 90.

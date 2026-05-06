@@ -1,0 +1,6 @@
+# For backend module (Python/FastAPI):
+unittests-script: test_scripts/run_unittests_python.sh
+conformance-tests-script: test_scripts/run_conformance_tests_python.sh
+# For frontend module (TypeScript/React), switch to:
+# unittests-script: test_scripts/run_unittests_typescript.sh
+# conformance-tests-script: test_scripts/run_conformance_tests_typescript.sh
